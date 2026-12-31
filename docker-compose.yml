@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: pdi
+      POSTGRES_PASSWORD: pdi
+      POSTGRES_DB: pdi
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pdi"]
+      interval: 2s
+      retries: 20
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://pdi:pdi@db:5432/pdi
+      JWT_SECRET: ${JWT_SECRET:-segredo-apenas-para-desenvolvimento-local}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      SEED_DEMO: "1"
+      WATCHFILES_FORCE_POLLING: "true"  # o Colima não repassa eventos de arquivo
+    volumes: [./backend:/srv]
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+  web:
+    build: ./frontend
+    environment:
+      API_URL: "http://api:8000"
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      - ./frontend:/srv
+      - /srv/node_modules
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on: [api]
+volumes:
+  db:
